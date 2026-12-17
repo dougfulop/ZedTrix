@@ -1,0 +1,680 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index e92e2057..86a050a9 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,3 +1,4 @@
++# Modified for ZedTrix on 2026-12-17. See zedtrix/gpui/README.md.
+ [workspace]
+ resolver = "2"
+ members = [
+@@ -27,7 +28,7 @@ publish = false
+ edition = "2024"
+
+ [workspace.dependencies]
+-bench_metrics = { path = "crates/bench_metrics" }
++bench_metrics = { git = "https://github.com/zed-industries/gpui", rev = "72729192efec27c9f1072f5fba3c272dc38ee2fa" }
+ derive_refineable = { path = "crates/refineable/derive_refineable" }
+ gpui = { path = "crates/gpui", default-features = false }
+ gpui_apple = { path = "crates/gpui_apple" }
+@@ -35,17 +36,17 @@ gpui_d3d11 = { path = "crates/gpui_d3d11" }
+ gpui_ios = { path = "crates/gpui_ios" }
+ gpui_linux = { path = "crates/gpui_linux", default-features = false }
+ gpui_macos = { path = "crates/gpui_macos", default-features = false }
+-gpui_macros = { path = "crates/gpui_macros" }
+-gpui_platform = { path = "crates/gpui_platform", default-features = false }
+-gpui_shared_string = { path = "crates/gpui_shared_string" }
+-gpui_util = { path = "crates/gpui_util" }
+-gpui_web = { path = "crates/gpui_web", default-features = false }
++gpui_macros = { git = "https://github.com/zed-industries/gpui", rev = "72729192efec27c9f1072f5fba3c272dc38ee2fa" }
++gpui_platform = { git = "https://github.com/zed-industries/gpui", rev = "72729192efec27c9f1072f5fba3c272dc38ee2fa", default-features = false }
++gpui_shared_string = { git = "https://github.com/zed-industries/gpui", rev = "72729192efec27c9f1072f5fba3c272dc38ee2fa" }
++gpui_util = { git = "https://github.com/zed-industries/gpui", rev = "72729192efec27c9f1072f5fba3c272dc38ee2fa" }
++gpui_web = { git = "https://github.com/zed-industries/gpui", rev = "72729192efec27c9f1072f5fba3c272dc38ee2fa", default-features = false }
+ gpui_wgpu = { path = "crates/gpui_wgpu" }
+ gpui_windows = { path = "crates/gpui_windows" }
+-http_client = { path = "crates/http_client" }
+-refineable = { path = "crates/refineable" }
+-scheduler = { path = "crates/scheduler" }
+-sum_tree = { path = "crates/sum_tree" }
++http_client = { git = "https://github.com/zed-industries/gpui", rev = "72729192efec27c9f1072f5fba3c272dc38ee2fa" }
++refineable = { git = "https://github.com/zed-industries/gpui", rev = "72729192efec27c9f1072f5fba3c272dc38ee2fa" }
++scheduler = { git = "https://github.com/zed-industries/gpui", rev = "72729192efec27c9f1072f5fba3c272dc38ee2fa" }
++sum_tree = { git = "https://github.com/zed-industries/gpui", rev = "72729192efec27c9f1072f5fba3c272dc38ee2fa" }
+
+ font-kit = { git = "https://github.com/zed-industries/font-kit", rev = "94b0f28166665e8fd2f53ff6d268a14955c82269", package = "zed-font-kit", version = "0.14.1-zed", default-features = false }
+ scap = { git = "https://github.com/zed-industries/scap", rev = "b5c86ec58dd4b6b7732bf6ac8be03d6b1f190a82", default-features = false, package = "zed-scap", version = "0.0.8-zed" }
+@@ -198,7 +199,7 @@ split-debuginfo = "unpacked"
+ debug = "limited"
+
+ [profile.dev.package]
+-gpui_macros = { opt-level = 3 }
++gpui_macros = { git = "https://github.com/zed-industries/gpui", rev = "72729192efec27c9f1072f5fba3c272dc38ee2fa" }
+ derive_refineable = { opt-level = 3 }
+ quote = { opt-level = 3 }
+ syn = { opt-level = 3 }
+@@ -206,7 +207,7 @@ proc-macro2 = { opt-level = 3 }
+ taffy = { opt-level = 3 }
+ resvg = { opt-level = 3 }
+ serde_json = { opt-level = 3 }
+-refineable = { codegen-units = 1 }
++refineable = { git = "https://github.com/zed-industries/gpui", rev = "72729192efec27c9f1072f5fba3c272dc38ee2fa" }
+
+ [profile.dbg]
+ inherits = "dev"
+diff --git a/crates/gpui/src/scene.rs b/crates/gpui/src/scene.rs
+index b9f2d823..c6989f7c 100644
+--- a/crates/gpui/src/scene.rs
++++ b/crates/gpui/src/scene.rs
+@@ -1,6 +1,9 @@
++// Modified for ZedTrix on 2026-12-16. See zedtrix/gpui/README.md.
+ // todo("windows"): remove
+ #![cfg_attr(windows, allow(dead_code))]
+
++pub(crate) mod effect_pacing;
++
+ use schemars::JsonSchema;
+ use serde::{Deserialize, Serialize};
+
+@@ -65,6 +68,8 @@ pub struct Scene {
+     pub surfaces: Vec<PaintSurface>,
+     pub native_views: Vec<PaintNativeView>,
+     animations: Vec<SpriteAnimation>,
++    effect_batch_id: Option<u64>,
++    pub(crate) effect_input_interval: Option<Duration>,
+ }
+
+ #[expect(missing_docs)]
+@@ -84,6 +89,8 @@ impl Scene {
+         self.surfaces.clear();
+         self.native_views.clear();
+         self.animations.clear();
++        self.effect_batch_id = None;
++        self.effect_input_interval = None;
+     }
+
+     /// Inserts a sprite that [`Self::advance_animations`] keeps moving. The
+@@ -100,10 +107,7 @@ impl Scene {
+         }
+     }
+
+-    /// How long the window may wait between presents of this scene while only
+-    /// its animations need a frame: `None` when nothing in it animates, and
+-    /// zero when an animation wants every frame.
+-    pub(crate) fn animation_frame_interval(&self) -> Option<Duration> {
++    fn sprite_interval(&self) -> Option<Duration> {
+         self.animations
+             .iter()
+             .map(|animation| {
+@@ -115,6 +119,24 @@ impl Scene {
+             .min()
+     }
+
++    /// How long the window may wait between presents of this scene while only
++    /// its animations need a frame: `None` when nothing in it animates, and
++    /// zero when an animation wants every frame.
++    pub(crate) fn animation_frame_interval(&self) -> Option<Duration> {
++        let sprites = self.sprite_interval();
++        #[cfg(any(target_os = "macos", target_os = "ios"))]
++        let sprites = self
++            .surfaces
++            .iter()
++            .filter_map(|surface| match &surface.image_buffer {
++                LayerSource::Effect { interval, .. } => *interval,
++                _ => None,
++            })
++            .chain(sprites)
++            .min();
++        sprites
++    }
++
+     /// Moves every animated sprite to its pose at `elapsed` time on the app's
+     /// synced animation clock, without the scene being rebuilt.
+     pub(crate) fn advance_animations(&mut self, elapsed: Duration) {
+@@ -223,6 +245,8 @@ impl Scene {
+
+     /// Returns whether the primitive was kept, rather than clipped away.
+     fn try_insert_primitive(&mut self, primitive: Primitive) -> bool {
++        self.effect_batch_id = None;
++        self.effect_input_interval = None;
+         let clipped_bounds = primitive.clipped_bounds();
+         if clipped_bounds.is_empty() {
+             return false;
+@@ -303,7 +327,34 @@ impl Scene {
+         }
+     }
+
++    /// A finished scene with only renderer-side animations can reuse the
++    /// same uploaded instance bytes until a view paints again.
++    pub fn effect_batch_id(&self) -> Option<u64> {
++        self.effect_batch_id
++    }
++
+     pub fn finish(&mut self) {
++        #[cfg(any(target_os = "macos", target_os = "ios"))]
++        {
++            use std::sync::atomic::{AtomicU64, Ordering};
++            static NEXT_ID: AtomicU64 = AtomicU64::new(1);
++            self.effect_input_interval = effect_pacing::during_input(
++                self.surfaces
++                    .iter()
++                    .filter_map(|surface| match &surface.image_buffer {
++                        LayerSource::Effect {
++                            interval: Some(interval),
++                            input_interval,
++                            ..
++                        } => Some((*interval, *input_interval)),
++                        _ => None,
++                    }),
++                || self.sprite_interval(),
++            );
++            self.effect_batch_id = (self.animations.is_empty()
++                && self.effect_input_interval.is_some())
++            .then(|| NEXT_ID.fetch_add(1, Ordering::Relaxed));
++        }
+         debug_assert!(self.layer_stack.is_empty(), "unbalanced scene layers");
+         let keys = &mut Vec::new();
+         sort_in_place(&mut self.shadows, keys, |shadow| (shadow.order, 0));
+@@ -794,7 +845,7 @@ impl<'a> Iterator for BatchIterator<'a> {
+     }
+ }
+
+-#[derive(Debug)]
++#[derive(Debug, Clone)]
+ #[cfg_attr(
+     all(
+         any(target_os = "linux", target_os = "freebsd"),
+@@ -1171,7 +1222,20 @@ pub struct PaintSurface {
+     pub bounds: Bounds<ScaledPixels>,
+     pub content_mask: ContentMask<ScaledPixels>,
+     #[cfg(any(target_os = "macos", target_os = "ios"))]
+-    pub image_buffer: objc2_core_foundation::CFRetained<objc2_core_video::CVPixelBuffer>,
++    pub image_buffer: LayerSource,
++}
++
++/// A video frame or immutable state for an Apple backend effect.
++#[cfg(any(target_os = "macos", target_os = "ios"))]
++#[derive(Clone, Debug)]
++#[allow(missing_docs)]
++pub enum LayerSource {
++    Video(objc2_core_foundation::CFRetained<objc2_core_video::CVPixelBuffer>),
++    Effect {
++        data: Rc<dyn std::any::Any>,
++        interval: Option<Duration>,
++        input_interval: Option<Duration>,
++    },
+ }
+
+ impl From<PaintSurface> for Primitive {
+diff --git a/crates/gpui/src/text_system.rs b/crates/gpui/src/text_system.rs
+index b42d7622..3db6c3ed 100644
+--- a/crates/gpui/src/text_system.rs
++++ b/crates/gpui/src/text_system.rs
+@@ -1,3 +1,4 @@
++// Modified for ZedTrix on 2026-12-16. See zedtrix/gpui/README.md.
+ mod font_fallbacks;
+ mod font_features;
+ mod line;
+@@ -550,6 +551,29 @@ impl TextSystem {
+         }
+     }
+
++    /// Rasterize a grayscale glyph with its measured bearing for a custom atlas.
++    pub fn rasterize_mask(
++        &self,
++        font_id: FontId,
++        glyph_id: GlyphId,
++        font_size: Pixels,
++        scale_factor: f32,
++    ) -> Result<(Bounds<DevicePixels>, Vec<u8>)> {
++        let params = RenderGlyphParams {
++            font_id,
++            glyph_id,
++            font_size,
++            scale_factor,
++            subpixel_variant: Point::default(),
++            is_emoji: false,
++            subpixel_rendering: false,
++            dilation: 0,
++        };
++        let bounds = self.raster_bounds(&params)?;
++        let (size, bytes) = self.rasterize_glyph_with_bounds(&params, bounds)?;
++        Ok((Bounds::new(bounds.origin, size), bytes))
++    }
++
+     pub(crate) fn rasterize_glyph_with_bounds(
+         &self,
+         params: &RenderGlyphParams,
+diff --git a/crates/gpui/src/window.rs b/crates/gpui/src/window.rs
+index f9906ceb..228280bb 100644
+--- a/crates/gpui/src/window.rs
++++ b/crates/gpui/src/window.rs
+@@ -1,3 +1,4 @@
++// Modified for ZedTrix on 2026-12-16. See zedtrix/gpui/README.md.
+ #[cfg(feature = "profiler")]
+ use crate::DebugFrameOverlayMode;
+ #[cfg(any(feature = "inspector", debug_assertions))]
+@@ -1585,6 +1586,7 @@ pub struct Window {
+     #[cfg(feature = "profiler")]
+     pub(crate) window_profiler: profiler::WindowProfiler,
+     last_input_modality: InputModality,
++    effect_input_at: Option<Instant>,
+     touch_gestures: TouchGestureRecognizer,
+     touch_prediction_enabled: bool,
+     long_press_timer: Option<Task<()>>,
+@@ -2241,7 +2243,14 @@ impl Window {
+                     mem::take(&mut deferred_force_render) || request_frame_options.force_render;
+
+                 let power_state = handle
+-                    .update(&mut cx, |_, _, cx| (cx.thermal_state(), cx.power_mode()))
++                    .update(&mut cx, |_, window, cx| {
++                        let input_interval = window
++                            .rendered_frame
++                            .scene
++                            .effect_input_interval
++                            .filter(|_| window.input_priority_active());
++                        (cx.thermal_state(), cx.power_mode(), input_interval)
++                    })
+                     .with_context(|| {
+                         format!(
+                             "reading power state for frame request for window {:?}",
+@@ -2266,8 +2275,8 @@ impl Window {
+                 let should_throttle = !request_frame_options.require_presentation;
+                 let inactive_without_high_rate_input =
+                     should_throttle && !active.get() && !high_rate_input;
+-                let (thermal_state, power_mode) =
+-                    power_state.unwrap_or((ThermalState::Nominal, crate::PowerMode::Unknown));
++                let (thermal_state, power_mode, input_interval) =
++                    power_state.unwrap_or((ThermalState::Nominal, crate::PowerMode::Unknown, None));
+                 let min_frame_interval = minimum_frame_interval(
+                     should_throttle,
+                     inactive_without_high_rate_input,
+@@ -2277,9 +2286,11 @@ impl Window {
+                     thermal_state,
+                     power_mode,
+                 );
+-                let animation_frame_interval = scene_animation_interval
+-                    .get()
+-                    .filter(|interval| !has_demand_besides_animation && !interval.is_zero());
++                let animation_frame_interval = crate::scene::effect_pacing::animation_limit(
++                    scene_animation_interval.get(),
++                    input_interval,
++                    has_demand_besides_animation,
++                );
+                 let min_frame_interval = min_frame_interval.max(animation_frame_interval);
+
+                 let now = Instant::now();
+@@ -2784,6 +2795,7 @@ impl Window {
+             #[cfg(feature = "profiler")]
+             window_profiler: profiler::WindowProfiler::new(handle.window_id())?,
+             last_input_modality: InputModality::Mouse,
++            effect_input_at: None,
+             touch_gestures: TouchGestureRecognizer::new(
+                 cx.platform
+                     .gestures()
+@@ -3453,6 +3465,7 @@ impl Window {
+     /// the platform window, then notifies observers. Normally called automatically
+     /// by the platform's resize callback, but exposed publicly for test infrastructure.
+     pub fn bounds_changed(&mut self, cx: &mut App) {
++        self.note_input_activity();
+         let scale_factor = self.platform_window.scale_factor();
+         if self.scale_factor != scale_factor {
+             self.scale_factor = scale_factor;
+@@ -6047,7 +6060,30 @@ impl Window {
+             order: 0,
+             bounds,
+             content_mask,
+-            image_buffer,
++            image_buffer: crate::LayerSource::Video(image_buffer),
++        });
++    }
++
++    /// Composite a backend effect at this layer. A presentation interval lets the
++    /// renderer advance it without invalidating or laying out its parent view.
++    #[cfg(any(target_os = "macos", target_os = "ios"))]
++    pub fn paint_effect(
++        &mut self,
++        bounds: Bounds<Pixels>,
++        data: Rc<dyn std::any::Any>,
++        input_interval: Option<Duration>,
++        interval: Option<Duration>,
++    ) {
++        self.invalidator.debug_assert_paint();
++        self.next_frame.scene.insert_primitive(crate::PaintSurface {
++            order: 0,
++            bounds: self.snap_bounds(bounds),
++            content_mask: self.snapped_content_mask(),
++            image_buffer: crate::LayerSource::Effect {
++                data,
++                interval,
++                input_interval,
++            },
+         });
+     }
+
+@@ -6600,12 +6636,35 @@ impl Window {
+             .unwrap_or_else(|| action.name().to_string())
+     }
+
++    /// Give interactive changes priority over independent background effect
++    /// presents, including edits made through an IME or editor command.
++    pub fn note_input_activity(&mut self) {
++        self.effect_input_at = Some(Instant::now());
++    }
++
++    /// Effects resume their normal cadence automatically after input settles.
++    pub fn input_priority_active(&self) -> bool {
++        self.effect_input_at
++            .is_some_and(|last| last.elapsed() < crate::scene::effect_pacing::INPUT_GRACE)
++    }
++
+     /// Dispatch a mouse, keyboard, or touch event on the window.
+     #[profiling::function]
+     pub fn dispatch_event(&mut self, event: PlatformInput, cx: &mut App) -> DispatchEventResult {
+         #[cfg(feature = "profiler")]
+         self.window_profiler.begin_input(event.kind_name());
+         let update_count_before = self.invalidator.update_count();
++        if matches!(
++            &event,
++            PlatformInput::KeyDown(_)
++                | PlatformInput::MouseDown(_)
++                | PlatformInput::Scroll(_)
++                | PlatformInput::Pinch(_)
++                | PlatformInput::Touch(_)
++        ) || matches!(&event, PlatformInput::MouseMove(event) if event.pressed_button.is_some())
++        {
++            self.note_input_activity();
++        }
+         // Track input modality for focus-visible styling and hover suppression.
+         // Hover is suppressed during keyboard modality so that keyboard navigation
+         // doesn't show hover highlights on the item under the mouse cursor.
+diff --git a/crates/gpui_apple/src/gpui_apple.rs b/crates/gpui_apple/src/gpui_apple.rs
+index 4ce5848e..990378f9 100644
+--- a/crates/gpui_apple/src/gpui_apple.rs
++++ b/crates/gpui_apple/src/gpui_apple.rs
+@@ -1,3 +1,4 @@
++// Modified for ZedTrix on 2026-12-16. See zedtrix/gpui/README.md.
+ #![cfg(any(target_os = "macos", target_os = "ios"))]
+ //! Shared Apple rendering, task dispatch, and system services for GPUI.
+ //!
+@@ -11,6 +12,7 @@ pub mod keychain;
+ mod metal_atlas;
+ pub mod metal_renderer;
+ pub mod process_info;
++pub mod rain;
+
+ #[cfg(feature = "font-kit")]
+ mod open_type;
+diff --git a/crates/gpui_apple/src/metal_renderer.rs b/crates/gpui_apple/src/metal_renderer.rs
+index 72f46437..28291aaf 100644
+--- a/crates/gpui_apple/src/metal_renderer.rs
++++ b/crates/gpui_apple/src/metal_renderer.rs
+@@ -1,3 +1,4 @@
++// Modified for ZedTrix on 2026-12-16. See zedtrix/gpui/README.md.
+ use crate::metal_atlas::MetalAtlas;
+ use anyhow::{Context as _, Result};
+ use block2::RcBlock;
+@@ -117,7 +118,28 @@ impl InstanceBufferPool {
+     }
+ }
+
++// The pool may recycle a buffer only after both the cached scene and every
++// command that referenced it are finished. Completions can arrive off-thread.
++struct InFlightBuffer {
++    buffer: Mutex<Option<InstanceBuffer>>,
++    pool: Arc<Mutex<InstanceBufferPool>>,
++}
++impl Drop for InFlightBuffer {
++    fn drop(&mut self) {
++        if let Some(buffer) = self.buffer.get_mut().take() {
++            self.pool.lock().release(buffer);
++        }
++    }
++}
++struct CachedGeometry {
++    id: u64,
++    bindings: InstanceBindings,
++    batches: Vec<PrimitiveBatch>,
++    lease: Arc<InFlightBuffer>,
++}
++
+ pub struct MetalRenderer {
++    geometry: Option<std::rc::Rc<CachedGeometry>>,
+     device: Retained<ProtocolObject<dyn MTLDevice>>,
+     layer: Option<Retained<CAMetalLayer>>,
+     is_apple_gpu: bool,
+@@ -135,6 +157,7 @@ pub struct MetalRenderer {
+     underlines_pipeline_state: Retained<ProtocolObject<dyn MTLRenderPipelineState>>,
+     monochrome_sprites_pipeline_state: Retained<ProtocolObject<dyn MTLRenderPipelineState>>,
+     polychrome_sprites_pipeline_state: Retained<ProtocolObject<dyn MTLRenderPipelineState>>,
++    rain_pipeline: Option<Retained<ProtocolObject<dyn MTLRenderPipelineState>>>,
+     surfaces_pipeline_state: Retained<ProtocolObject<dyn MTLRenderPipelineState>>,
+     native_views_pipeline_state: Retained<ProtocolObject<dyn MTLRenderPipelineState>>,
+     depth_write_state: Retained<ProtocolObject<dyn MTLDepthStencilState>>,
+@@ -386,7 +409,12 @@ impl MetalRenderer {
+         // SAFETY: The successful create call transfers ownership of this non-null cache.
+         let core_video_texture_cache = unsafe { CFRetained::from_raw(cache) };
+
++        let rain_pipeline = crate::rain::pipeline(&device)
++            .map_err(crate::rain::disable)
++            .ok();
+         Ok(Self {
++            geometry: None,
++            rain_pipeline,
+             device,
+             layer,
+             presents_with_transaction: false,
+@@ -475,6 +503,19 @@ impl MetalRenderer {
+             self.shows_native_views = shows_native_views;
+             layer.setOpaque(self.opaque && !shows_native_views);
+         }
++        // A cached rain frame can be submitted much faster than the display
++        // presents it. Leave less room for these frames ahead of user input.
++        #[cfg(target_os = "macos")]
++        {
++            let count = if scene.effect_batch_id().is_some() {
++                2
++            } else {
++                3
++            };
++            if layer.maximumDrawableCount() != count {
++                layer.setMaximumDrawableCount(count);
++            }
++        }
+         let Some(drawable) = layer.nextDrawable() else {
+             log::error!(
+                 "failed to retrieve next drawable, drawable size: {:?}",
+@@ -514,42 +555,75 @@ impl MetalRenderer {
+         texture: &ProtocolObject<dyn MTLTexture>,
+         viewport_size: Size<DevicePixels>,
+     ) -> Result<Retained<ProtocolObject<dyn MTLCommandBuffer>>> {
+-        let mut writer = InstanceBufferWriter::new(
+-            &self.device,
+-            &self.instance_buffer_pool,
+-            self.is_unified_memory,
+-        )?;
+-        let instance_bindings = write_instances(scene, &mut writer).with_context(|| {
+-            format!(
+-                "writing instance data: {} paths, {} shadows, {} quads, {} underlines, {} mono, {} poly, {} surfaces",
+-                scene.paths.len(),
+-                scene.shadows.len(),
+-                scene.quads.len(),
+-                scene.underlines.len(),
+-                scene.monochrome_sprites.len(),
+-                scene.polychrome_sprites.len(),
+-                scene.surfaces.len(),
+-            )
+-        })?;
++        let key = scene.effect_batch_id();
++        if self.geometry.as_ref().map(|cached| cached.id) != key {
++            self.geometry = None;
++        }
++        if let Some(id) = key
++            && self.geometry.is_none()
++        {
++            let mut writer = InstanceBufferWriter::new(
++                &self.device,
++                &self.instance_buffer_pool,
++                self.is_unified_memory,
++            )?;
++            let bindings = write_instances(scene, &mut writer)?;
++            self.geometry = Some(std::rc::Rc::new(CachedGeometry {
++                id,
++                bindings,
++                batches: scene.batches().collect(),
++                lease: Arc::new(InFlightBuffer {
++                    buffer: Mutex::new(Some(writer.finish())),
++                    pool: self.instance_buffer_pool.clone(),
++                }),
++            }));
++        }
++
+         let mut surface_textures = Vec::new();
+-        let command_buffer = self.draw_primitives_to_texture(
+-            scene,
+-            &instance_bindings,
+-            texture,
+-            viewport_size,
+-            &mut surface_textures,
+-        )?;
++        let mut pooled = None;
++        let mut lease = None;
++        let command_buffer = if let Some(geometry) = self.geometry.clone() {
++            lease = Some(geometry.lease.clone());
++            self.draw_primitives_to_texture(
++                scene,
++                &geometry.bindings,
++                texture,
++                viewport_size,
++                &mut surface_textures,
++                geometry.batches.iter().cloned(),
++            )?
++        } else {
++            let mut writer = InstanceBufferWriter::new(
++                &self.device,
++                &self.instance_buffer_pool,
++                self.is_unified_memory,
++            )?;
++            let bindings =
++                write_instances(scene, &mut writer).context("writing Metal scene instances")?;
++            let command = self.draw_primitives_to_texture(
++                scene,
++                &bindings,
++                texture,
++                viewport_size,
++                &mut surface_textures,
++                scene.batches(),
++            )?;
++            pooled = Some(writer.finish());
++            command
++        };
+
+         let instance_buffer_pool = self.instance_buffer_pool.clone();
+         let atlas_frame = self.sprite_atlas.begin_frame();
+-        let frame_resources = Cell::new(Some((writer.finish(), surface_textures, atlas_frame)));
++        let frame_resources = Cell::new(Some((pooled, lease, surface_textures, atlas_frame)));
+         let block = RcBlock::new(
+             move |_: ptr::NonNull<ProtocolObject<dyn MTLCommandBuffer>>| {
+-                if let Some((instance_buffer, _surface_textures, atlas_frame)) =
++                if let Some((instance_buffer, _lease, _surface_textures, atlas_frame)) =
+                     frame_resources.take()
+                 {
+                     drop(atlas_frame);
+-                    instance_buffer_pool.lock().release(instance_buffer);
++                    if let Some(buffer) = instance_buffer {
++                        instance_buffer_pool.lock().release(buffer);
++                    }
+                 }
+             },
+         );
+@@ -710,6 +784,7 @@ impl MetalRenderer {
+         texture: &ProtocolObject<dyn MTLTexture>,
+         viewport_size: Size<DevicePixels>,
+         surface_textures: &mut Vec<CFRetained<CVMetalTexture>>,
++        batches: impl Iterator<Item = PrimitiveBatch>,
+     ) -> Result<Retained<ProtocolObject<dyn MTLCommandBuffer>>> {
+         let command_queue = self.command_queue.clone();
+         let command_buffer = command_queue
+@@ -751,7 +826,7 @@ impl MetalRenderer {
+
+         let mut quad_cursor: u32 = 0;
+         let mut path_tile_cursor = 0;
+-        for batch in scene.batches() {
++        for batch in batches {
+             // Quad shaders assign each quad its own depth.
+             // In every other batch type, the depth is fixed to the position of the quad cursor.
+             let (znear, zfar) = if matches!(&batch, PrimitiveBatch::Quads(_)) {
+@@ -1205,7 +1280,20 @@ impl MetalRenderer {
+         }
+
+         for (index, surface) in surfaces.iter().enumerate() {
+-            let image_buffer = &surface.image_buffer;
++            let image_buffer = match &surface.image_buffer {
++                gpui::LayerSource::Video(buffer) => buffer,
++                gpui::LayerSource::Effect { data, .. } => {
++                    if let Some(layer) = data.downcast_ref::<crate::rain::Layer>()
++                        && let Some(pipeline) = &self.rain_pipeline
++                        && let Err(error) =
++                            layer.encode(&self.device, surface, pipeline, command_encoder)
++                    {
++                        crate::rain::disable(error);
++                    }
++                    command_encoder.setRenderPipelineState(&self.surfaces_pipeline_state);
++                    continue;
++                }
++            };
+             let texture_size = size(
+                 DevicePixels::from(CVPixelBufferGetWidth(image_buffer) as i32),
+                 DevicePixels::from(CVPixelBufferGetHeight(image_buffer) as i32),
+@@ -1357,7 +1445,7 @@ fn read_texture_to_image(texture: &ProtocolObject<dyn MTLTexture>) -> Result<Rgb
+     RgbaImage::from_raw(width, height, pixels).context("creating RGBA image from pixel data")
+ }
+
+-fn build_pipeline_state(
++pub(crate) fn build_pipeline_state(
+     device: &ProtocolObject<dyn MTLDevice>,
+     library: &ProtocolObject<dyn MTLLibrary>,
+     label: &str,
+@@ -1840,7 +1928,7 @@ mod tests {
+             order: 0,
+             bounds,
+             content_mask: ContentMask { bounds },
+-            image_buffer: image_buffer.clone(),
++            image_buffer: gpui::LayerSource::Video(image_buffer.clone()),
+         });
+         drop(image_buffer);
+         scene.finish();
+diff --git a/crates/gpui_apple/src/process_info.rs b/crates/gpui_apple/src/process_info.rs
+index a9885811..9068c980 100644
+--- a/crates/gpui_apple/src/process_info.rs
++++ b/crates/gpui_apple/src/process_info.rs
+@@ -1,3 +1,4 @@
++// Modified for ZedTrix on 2026-12-16. See zedtrix/gpui/README.md.
+ use block2::RcBlock;
+ use futures::{StreamExt, channel::mpsc};
+ use gpui::{ForegroundExecutor, PowerMode, Task, ThermalState};
+@@ -180,3 +181,25 @@ mod tests {
+         assert_eq!(calls.get(), 2);
+     }
+ }
++
++/// Query the power provider off the UI thread. Unknown providers do not imply battery use.
++#[cfg(target_os = "macos")]
++pub fn on_battery() -> bool {
++    use objc2_core_foundation::{CFRetained, CFString, CFType};
++    #[link(name = "IOKit", kind = "framework")]
++    unsafe extern "C" {
++        fn IOPSCopyPowerSourcesInfo() -> *mut CFType;
++        fn IOPSGetProvidingPowerSourceType(info: *const CFType) -> *const CFString;
++    }
++    // SAFETY: The copy returns an owned snapshot. Its borrowed provider string
++    // is compared while the snapshot is still alive.
++    unsafe {
++        let Some(ptr) = std::ptr::NonNull::new(IOPSCopyPowerSourcesInfo()) else {
++            return false;
++        };
++        let snapshot = CFRetained::from_raw(ptr);
++        IOPSGetProvidingPowerSourceType(&*snapshot)
++            .as_ref()
++            .is_some_and(|provider| provider == &*CFString::from_str("Battery Power"))
++    }
++}

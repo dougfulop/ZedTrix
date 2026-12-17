@@ -1,4 +1,5 @@
 [workspace]
+exclude = [".build/gpui"]
 resolver = "2"
 members = [
     "crates/acp_thread",
@@ -1050,3 +1051,7 @@ nonminimal_bool = "allow"
 # this workspace on purpose.
 [workspace.metadata.dylint]
 libraries = [{ path = "tooling/lints" }]
+
+[patch."https://github.com/zed-industries/gpui"]
+gpui = { path = ".build/gpui/crates/gpui" }
+gpui_apple = { path = ".build/gpui/crates/gpui_apple" }

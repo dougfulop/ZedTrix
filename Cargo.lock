@@ -5520,6 +5520,7 @@ dependencies = [
  "fuzzy",
  "git",
  "gpui",
+ "gpui_apple",
  "indoc",
  "itertools 0.14.0",
  "language",
@@ -7427,7 +7428,6 @@ dependencies = [
 [[package]]
 name = "gpui"
 version = "0.2.2"
-source = "git+https://github.com/zed-industries/gpui?rev=72729192efec27c9f1072f5fba3c272dc38ee2fa#72729192efec27c9f1072f5fba3c272dc38ee2fa"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -7500,7 +7500,6 @@ dependencies = [
 [[package]]
 name = "gpui_apple"
 version = "0.1.0"
-source = "git+https://github.com/zed-industries/gpui?rev=72729192efec27c9f1072f5fba3c272dc38ee2fa#72729192efec27c9f1072f5fba3c272dc38ee2fa"
 dependencies = [
  "anyhow",
  "async-task",
