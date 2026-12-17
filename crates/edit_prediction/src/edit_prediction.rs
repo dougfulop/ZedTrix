@@ -51,10 +51,7 @@ use project::{DisableAiSettings, Project, ProjectPath, WorktreeId};
 use release_channel::AppVersion;
 use semver::Version;
 use serde::de::DeserializeOwned;
-use settings::{
-    EditPredictionDataCollectionChoice, EditPredictionProvider, Settings as _, SettingsStore,
-    update_settings_file,
-};
+use settings::{EditPredictionProvider, Settings as _, SettingsStore, update_settings_file};
 use std::collections::{VecDeque, hash_map};
 use std::env;
 use std::rc::Rc;
@@ -179,7 +176,6 @@ pub struct EditPredictionStore {
     preferred_experiment: Option<String>,
     available_experiments: Vec<String>,
     pub mercury: Mercury,
-    legacy_data_collection_enabled: bool,
     reject_predictions_tx: mpsc::UnboundedSender<EditPredictionRejectionPayload>,
     settled_predictions_tx: mpsc::UnboundedSender<Instant>,
     rateable_predictions: VecDeque<EditPrediction>,
@@ -980,7 +976,6 @@ impl EditPredictionStore {
 
     pub fn new(client: Arc<Client>, user_store: Entity<UserStore>, cx: &mut Context<Self>) -> Self {
         let llm_token = global_llm_token(cx);
-        let legacy_data_collection_enabled = Self::load_legacy_data_collection_enabled(cx);
 
         let (reject_tx, reject_rx) = mpsc::unbounded();
         cx.background_spawn({
@@ -1056,7 +1051,6 @@ impl EditPredictionStore {
             preferred_experiment: None,
             available_experiments: Vec::new(),
             mercury: Mercury::new(cx),
-            legacy_data_collection_enabled,
 
             reject_predictions_tx: reject_tx,
             settled_predictions_tx,
@@ -2124,8 +2118,7 @@ impl EditPredictionStore {
         let is_in_open_source_repo = edited_buffer_snapshot
             .file()
             .map_or(false, |file| this.is_file_open_source(project, file, cx));
-        let can_collect_data = !cfg!(test)
-            && is_in_open_source_repo
+        let can_collect_data = is_in_open_source_repo
             && this.is_data_collection_enabled(cx)
             && matches!(this.edit_prediction_model, EditPredictionModel::Zeta);
 
@@ -2874,8 +2867,7 @@ impl EditPredictionStore {
                 && events.iter().all(|event| event.in_open_source_repo())
                 && related_files.iter().all(|file| file.in_open_source_repo));
 
-        let can_collect_data = !cfg!(test)
-            && is_open_source
+        let can_collect_data = is_open_source
             && self.is_data_collection_enabled(cx)
             && matches!(self.edit_prediction_model, EditPredictionModel::Zeta);
         let editable_context = allow_jump.then(|| {
@@ -3234,46 +3226,10 @@ impl EditPredictionStore {
             .is_some_and(|watcher| watcher.is_project_open_source())
     }
 
-    pub(crate) fn is_data_collection_enabled(&self, cx: &App) -> bool {
-        if !self.is_data_collection_allowed_by_organization(cx) {
-            return false;
-        }
-
-        if cx.is_staff() {
-            return true;
-        }
-
-        match all_language_settings(None, cx)
-            .edit_predictions
-            .allow_data_collection
-        {
-            EditPredictionDataCollectionChoice::Yes => true,
-            EditPredictionDataCollectionChoice::No => false,
-            // Fall back to the legacy KV entry captured when the store was
-            // created, preserving existing users' choices without per-request
-            // database reads.
-            EditPredictionDataCollectionChoice::Default => self.legacy_data_collection_enabled,
-        }
-    }
-
-    fn load_legacy_data_collection_enabled(cx: &App) -> bool {
-        KeyValueStore::global(cx)
-            .read_kvp(ZED_PREDICT_DATA_COLLECTION_CHOICE)
-            .log_err()
-            .flatten()
-            .as_deref()
-            == Some("true")
-    }
-
-    pub(crate) fn is_data_collection_allowed_by_organization(&self, cx: &App) -> bool {
-        self.user_store
-            .read(cx)
-            .current_organization_configuration()
-            .is_none_or(|organization_configuration| {
-                organization_configuration
-                    .edit_prediction
-                    .is_feedback_enabled
-            })
+    pub(crate) fn is_data_collection_enabled(&self, _cx: &App) -> bool {
+        // Keep both prediction requests and follow-up samples opted out, even with
+        // a legacy opt-in, an explicit settings override, or a staff account.
+        false
     }
 
     pub fn rateable_predictions(&self) -> impl DoubleEndedIterator<Item = &EditPrediction> {

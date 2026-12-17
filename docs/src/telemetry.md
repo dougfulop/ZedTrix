@@ -5,6 +5,9 @@ description: "What data Zed collects and how to control telemetry settings."
 
 # Telemetry in Zed
 
+ZedTrix defaults both client-side metrics and diagnostic uploads to off.
+The server-side policies below still apply when you use hosted services.
+
 Zed collects anonymous telemetry to understand usage patterns and diagnose issues.
 
 Telemetry falls into two categories:

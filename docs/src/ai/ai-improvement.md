@@ -66,6 +66,10 @@ and email addresses.
 
 ## Edit Prediction Training Data {#edit-predictions}
 
+ZedTrix locks Edit Prediction training data collection off. Account settings,
+older preferences and project licenses cannot enable it. The conditions below
+describe upstream Zed for reference.
+
 Zed does not collect training data for the Edit Prediction model unless all of
 these conditions are met:
 

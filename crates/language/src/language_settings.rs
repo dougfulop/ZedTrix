@@ -1059,7 +1059,7 @@ impl settings::Settings for AllLanguageSettings {
                 mercury: MercuryEditPredictionSettings {
                     prediction_debounce: mercury_settings.prediction_debounce.unwrap(),
                 },
-                allow_data_collection: edit_predictions.allow_data_collection.unwrap_or_default(),
+                allow_data_collection: EditPredictionDataCollectionChoice::No,
             },
             defaults: default_language_settings,
             languages,

@@ -1070,11 +1070,9 @@ These settings belong inside the `edit_predictions` object.
 | Setting                 | Default     | Description                                                                                         |
 | ----------------------- | ----------- | --------------------------------------------------------------------------------------------------- |
 | `mode`                  | `"eager"`   | Use `"eager"` for inline predictions, or `"subtle"` to preview with a modifier key where supported. |
-| `allow_data_collection` | `"default"` | Training-data preference for Zed's edit predictions: `"default"`, `"yes"`, or `"no"`.               |
+| `allow_data_collection` | `"no"`      | ZedTrix locks training data collection off for edit predictions.                                    |
 
-`"default"` uses the preference saved from the status bar, or disabled if none is saved.
-`"yes"` opts in and `"no"` opts out, subject to account and organization policy.
-Only open-source projects are eligible.
+All settings values and legacy opt-ins resolve to `"no"` in ZedTrix.
 Other providers' data policies are not affected.
 See [Switching Modes](../ai/edit-prediction.md#switching-modes) and [Edit Prediction Training Data](../ai/ai-improvement.md#edit-predictions).
 
@@ -5519,8 +5517,8 @@ List of `integer` column numbers
 ```json [settings]
 {
   "telemetry": {
-    "diagnostics": true,
-    "metrics": true,
+    "diagnostics": false,
+    "metrics": false,
     "anthropic_retention": false
   }
 }
@@ -5532,7 +5530,7 @@ List of `integer` column numbers
 
 - Description: Setting for sending debug-related data, such as crash reports.
 - Setting: `diagnostics`
-- Default: `true`
+- Default: `false`
 
 **Options**
 
@@ -5542,7 +5540,7 @@ List of `integer` column numbers
 
 - Description: Setting for sending anonymized usage data, such as what languages you're using Zed with.
 - Setting: `metrics`
-- Default: `true`
+- Default: `false`
 
 **Options**
 

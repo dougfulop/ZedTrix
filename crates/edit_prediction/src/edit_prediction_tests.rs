@@ -4816,22 +4816,22 @@ async fn test_data_collection_disabled_by_default(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-async fn test_data_collection_enabled_via_legacy_kv_store(cx: &mut TestAppContext) {
+async fn test_data_collection_ignores_legacy_opt_in(cx: &mut TestAppContext) {
     let (ep_store, _channels) =
         init_test_with_fake_client_and_legacy_data_collection(cx, Some("true"));
 
     cx.update(|cx| {
-        assert!(ep_store.read(cx).is_data_collection_enabled(cx));
+        assert!(!ep_store.read(cx).is_data_collection_enabled(cx));
     });
 }
 
 #[gpui::test]
-async fn test_data_collection_default_uses_cached_legacy_value(cx: &mut TestAppContext) {
+async fn test_data_collection_stays_disabled_after_legacy_value_changes(cx: &mut TestAppContext) {
     let (ep_store, _channels) =
         init_test_with_fake_client_and_legacy_data_collection(cx, Some("true"));
 
     cx.update(|cx| {
-        assert!(ep_store.read(cx).is_data_collection_enabled(cx));
+        assert!(!ep_store.read(cx).is_data_collection_enabled(cx));
     });
 
     cx.update(|cx| KeyValueStore::global(cx))
@@ -4840,7 +4840,7 @@ async fn test_data_collection_default_uses_cached_legacy_value(cx: &mut TestAppC
         .unwrap();
 
     cx.update(|cx| {
-        assert!(ep_store.read(cx).is_data_collection_enabled(cx));
+        assert!(!ep_store.read(cx).is_data_collection_enabled(cx));
     });
 }
 
@@ -4867,7 +4867,7 @@ async fn test_data_collection_setting_overrides_kv_store(cx: &mut TestAppContext
 }
 
 #[gpui::test]
-async fn test_data_collection_enabled_via_setting(cx: &mut TestAppContext) {
+async fn test_data_collection_ignores_explicit_opt_in(cx: &mut TestAppContext) {
     let (ep_store, _channels) = init_test_with_fake_client(cx);
 
     cx.update_global::<SettingsStore, _>(|settings, cx| {
@@ -4882,17 +4882,17 @@ async fn test_data_collection_enabled_via_setting(cx: &mut TestAppContext) {
     });
 
     cx.update(|cx| {
-        assert!(ep_store.read(cx).is_data_collection_enabled(cx));
+        assert!(!ep_store.read(cx).is_data_collection_enabled(cx));
     });
 }
 
 #[gpui::test]
-async fn test_data_collection_always_enabled_for_staff(cx: &mut TestAppContext) {
+async fn test_data_collection_disabled_for_staff(cx: &mut TestAppContext) {
     let (ep_store, _channels) = init_test_with_fake_client(cx);
 
     cx.update(|cx| {
         cx.set_staff(true);
-        assert!(ep_store.read(cx).is_data_collection_enabled(cx));
+        assert!(!ep_store.read(cx).is_data_collection_enabled(cx));
     });
 }
 
@@ -4938,45 +4938,37 @@ async fn test_data_collection_disabled_by_organization_configuration(cx: &mut Te
     });
 }
 
-// When a user had data collection enabled via the legacy KV store (with no explicit
-// setting in settings.json), toggle_data_collection must read the *resolved* state
-// (true) and write Some(false).
 #[gpui::test]
-async fn test_toggle_data_collection_from_kv_enabled_state(cx: &mut TestAppContext) {
+async fn test_data_collection_cannot_be_reenabled(cx: &mut TestAppContext) {
     let (ep_store, _channels) =
         init_test_with_fake_client_and_legacy_data_collection(cx, Some("true"));
 
-    cx.update(|cx| {
-        assert!(
-            ep_store.read(cx).is_data_collection_enabled(cx),
-            "data collection should be enabled via KV store before toggle"
-        );
-    });
-
-    // Simulate what toggle_data_collection does: capture the resolved current
-    // state, then write its inverse.
-    let is_currently_enabled = cx.update(|cx| ep_store.read(cx).is_data_collection_enabled(cx));
-    cx.update_global::<SettingsStore, _>(|settings, cx| {
-        settings.update_user_settings(cx, |content| {
-            content
-                .project
-                .all_languages
-                .edit_predictions
-                .get_or_insert_default()
-                .allow_data_collection = Some(if is_currently_enabled {
-                EditPredictionDataCollectionChoice::No
-            } else {
-                EditPredictionDataCollectionChoice::Yes
+    for choice in [
+        EditPredictionDataCollectionChoice::Default,
+        EditPredictionDataCollectionChoice::No,
+        EditPredictionDataCollectionChoice::Yes,
+    ] {
+        cx.update_global::<SettingsStore, _>(|settings, cx| {
+            settings.update_user_settings(cx, |content| {
+                content
+                    .project
+                    .all_languages
+                    .edit_predictions
+                    .get_or_insert_default()
+                    .allow_data_collection = Some(choice);
             });
         });
-    });
-
-    cx.update(|cx| {
-        assert!(
-            !ep_store.read(cx).is_data_collection_enabled(cx),
-            "data collection should be disabled after toggling off from KV-enabled state"
-        );
-    });
+        cx.update(|cx| {
+            cx.set_staff(true);
+            assert!(matches!(
+                all_language_settings(None, cx)
+                    .edit_predictions
+                    .allow_data_collection,
+                EditPredictionDataCollectionChoice::No
+            ));
+            assert!(!ep_store.read(cx).is_data_collection_enabled(cx));
+        });
+    }
 }
 
 #[gpui::test]

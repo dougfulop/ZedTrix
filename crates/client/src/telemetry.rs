@@ -1063,14 +1063,45 @@ mod tests {
         );
     }
 
-    // TODO:
-    // Test settings
-    // Update FakeHTTPClient to keep track of the number of requests and assert on it
-
-    fn init_test(cx: &mut TestAppContext) {
+    #[gpui::test]
+    async fn test_telemetry_requires_opt_in(cx: &mut TestAppContext) {
         cx.update(|cx| {
             let settings_store = SettingsStore::test(cx);
             cx.set_global(settings_store);
+            let telemetry = Telemetry::new(
+                Arc::new(FakeSystemClock::new()),
+                FakeHttpClient::with_200_response(),
+                cx,
+            );
+            assert!(!telemetry.metrics_enabled());
+            assert!(!telemetry.diagnostics_enabled());
+            telemetry.report_event(Event::Flexible(FlexibleEvent {
+                event_type: "test".into(),
+                event_properties: HashMap::new(),
+            }));
+            assert!(is_empty_state(&telemetry));
+        });
+
+        cx.update_global::<SettingsStore, _>(|store, cx| {
+            store.update_user_settings(cx, |settings| {
+                settings.telemetry.get_or_insert_default().diagnostics = Some(true);
+            });
+        });
+        cx.update(|cx| {
+            let settings = TelemetrySettings::get_global(cx);
+            assert!(settings.diagnostics);
+            assert!(!settings.metrics);
+        });
+    }
+
+    fn init_test(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            let mut settings_store = SettingsStore::test(cx);
+            settings_store.update_user_settings(cx, |settings| {
+                settings.telemetry.get_or_insert_default().metrics = Some(true);
+            });
+            cx.set_global(settings_store);
+            assert!(!TelemetrySettings::get_global(cx).diagnostics);
         });
     }
 
