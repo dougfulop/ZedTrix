@@ -86,6 +86,17 @@ impl Editor {
         let mut new_selections = Vec::with_capacity(selections.len());
         let mut new_autoclose_regions = Vec::new();
         let snapshot = self.buffer.read(cx).read(cx);
+        let word_boundary = (!has_multiple_selections
+            && selections
+                .first()
+                .is_some_and(|selection| selection.is_empty())
+            && zedtrix::word_boundary(&text, cx))
+        .then(|| {
+            (
+                snapshot.anchor_before(self.selections.newest_anchor().head()),
+                snapshot.edit_count(),
+            )
+        });
         let mut clear_linked_edit_ranges = false;
         let mut all_selections_read_only = true;
         let mut has_adjacent_edits = false;
@@ -409,6 +420,9 @@ impl Editor {
 
         drop(regions);
         drop(snapshot);
+        if let Some((position, edits)) = word_boundary {
+            zedtrix::note_input(position, edits, cx);
+        }
 
         self.transact(window, cx, |this, window, cx| {
             if clear_linked_edit_ranges {
@@ -550,8 +564,17 @@ impl Editor {
                 let selections = this
                     .selections
                     .all::<MultiBufferOffset>(&this.display_snapshot(cx));
+                let buffer = this.buffer.read(cx).snapshot(cx);
+                if selections.len() == 1
+                    && selections
+                        .first()
+                        .is_some_and(|selection| selection.is_empty())
+                    && zedtrix::word_boundary("\n", cx)
+                {
+                    let position = buffer.anchor_before(this.selections.newest_anchor().head());
+                    zedtrix::note_input(position, buffer.edit_count(), cx);
+                }
                 let multi_buffer = this.buffer.read(cx);
-                let buffer = multi_buffer.snapshot(cx);
                 selections
                     .iter()
                     .map(|selection| {

@@ -5,7 +5,7 @@ name = "zed"
 version = "1.33.0"
 publish.workspace = true
 license = "GPL-3.0-or-later"
-default-run = "zed"
+default-run = "zedtrix"
 
 [lints]
 workspace = true
@@ -54,7 +54,7 @@ visual-tests = [
 ]
 
 [[bin]]
-name = "zed"
+name = "zedtrix"
 path = "src/main.rs"
 
 [[bin]]
@@ -313,12 +313,12 @@ osx_url_schemes = ["zed"]
 
 [package.metadata.bundle-stable]
 icon = ["resources/app-icon@2x.png", "resources/app-icon.png"]
-identifier = "dev.zed.Zed"
-name = "Zed"
+identifier = "local.zedtrix.ZedTrix"
+name = "ZedTrix"
 category = "Developer Tool"
 osx_minimum_system_version = "12.0"
 osx_info_plist_exts = ["resources/info/*"]
-osx_url_schemes = ["zed"]
+osx_url_schemes = ["zedtrix"]
 
 [package.metadata.cargo-shear]
 ignored = ["profiling", "tracing"]

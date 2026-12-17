@@ -907,6 +907,9 @@ impl Editor {
             text: new_text[common_prefix_len..].into(),
         });
 
+        if selections.len() == 1 && !new_text.is_empty() && !new_text.contains('\n') {
+            zedtrix::note_completion(replace_range_multibuffer.start, &multibuffer_snapshot, cx);
+        }
         let tx_id = self.transact(window, cx, |editor, window, cx| {
             if let Some(mut snippet) = snippet {
                 snippet.text = new_text.to_string();

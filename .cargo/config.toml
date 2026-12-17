@@ -21,4 +21,5 @@ rustflags = [
 rustflags = ["-C", "link-arg=-fuse-ld=lld"]
 
 [env]
+ZED_UPDATE_EXPLANATION = "ZedTrix is a local build. Update from its source to keep the customized editor."
 MACOSX_DEPLOYMENT_TARGET = "12.0"

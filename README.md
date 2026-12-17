@@ -1,3 +1,18 @@
+> [!IMPORTANT]
+> Remove this line to confirm you've reviewed this PR before submitting.
+
+# ZedTrix
+
+ZedTrix is an independent macOS fork of [Zed v1.33.0](https://github.com/zed-industries/zed/tree/v1.33.0). Matrix Signal renders animated rain behind the editor using Metal. The rain dims under code, reacts to edits and selections, and can show names from trusted local projects. Press **⌘⌥⇧R** to open Rain Studio.
+
+**[Build ZedTrix on Apple silicon](zedtrix/BUILD.md)** · [Rain Studio guide](zedtrix/README.md) · [GPUI changes](zedtrix/gpui/README.md)
+
+Usage metrics and diagnostic uploads default to off. Training data collection for Zed edit predictions is locked off. Hosted features still contact their providers. Switch off **Names** before sharing your screen if project identifiers are sensitive.
+
+The original Zed documentation follows. Its download links install upstream Zed.
+
+---
+
 # Zed
 
 [![Zed](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/zed-industries/zed/main/assets/badge/v0.json)](https://zed.dev)

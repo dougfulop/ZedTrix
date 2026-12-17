@@ -1,0 +1,14 @@
+[profile.dev.package]
+gpui = { opt-level = 2 }
+gpui_apple = { opt-level = 2 }
+gpui_macos = { opt-level = 2 }
+editor = { opt-level = 3 }
+rope = { opt-level = 2 }
+text = { opt-level = 3 }
+multi_buffer = { opt-level = 3 }
+sum_tree = { opt-level = 2 }
+language = { opt-level = 2 }
+language_core = { opt-level = 2 }
+theme = { opt-level = 2 }
+ui = { opt-level = 2 }
+buffer_diff = { opt-level = 2 }

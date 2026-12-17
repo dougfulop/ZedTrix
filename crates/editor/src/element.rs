@@ -1,5 +1,6 @@
 mod header;
 mod mouse;
+mod rain;
 
 #[cfg(test)]
 pub(crate) use header::StickyHeader;
@@ -5185,6 +5186,8 @@ impl EditorElement {
                 layout.position_map.text_hitbox.bounds,
                 self.style.background,
             ));
+
+            self.paint_rain(layout, window, cx);
 
             if matches!(
                 layout.mode,

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+ <linearGradient id="surface" x1=".08" y1=".08" x2=".73" y2="1"><stop stop-color="#103829"/><stop offset=".48" stop-color="#061c12"/><stop offset="1" stop-color="#010904"/></linearGradient>
+ <linearGradient id="mint" x1=".18" x2=".89" y1="0" y2=".97"><stop stop-color="#d3ffe0"/><stop offset=".42" stop-color="#79ffb1"/><stop offset=".87" stop-color="#3af580"/><stop offset="1" stop-color="#5dffac"/></linearGradient>
+ <linearGradient id="rim" x1=".47" x2=".53" y1="0" y2="1"><stop stop-color="#aaffdb" stop-opacity=".7"/><stop offset=".5" stop-color="#5bf390" stop-opacity=".19"/><stop offset="1" stop-color="#309f5d" stop-opacity=".5"/></linearGradient>
+ <linearGradient id="trail" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#11e865" stop-opacity="0"/><stop offset=".9" stop-color="#28ff83" stop-opacity=".59"/><stop offset="1" stop-color="#7ffdc0"/></linearGradient>
+ <filter id="bloom" x="-35%" y="-35%" width="170%" height="170%"><feGaussianBlur stdDeviation="24"/></filter>
+ <filter id="shadow" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="14"/></filter>
+ <clipPath id="edge"><rect x="93" y="93" width="838" height="838" rx="207"/></clipPath>
+ <path id="letter" d="M280 266H714Q748 266 748 300V333L404 666H741V759H311Q272 759 272 722V687L613 357H280Z"/>
+ <path id="trailbits" fill="url(#trail)" d="M0 0h17v128H0zm0 142h17v32H0zm0 44h17v76H0zm0 90h17v21H0z"/>
+</defs>
+<rect x="99" y="115" width="826" height="831" rx="202" fill="black" filter="url(#shadow)" opacity=".36"/>
+<rect x="93" y="93" width="838" height="838" rx="207" fill="url(#surface)" stroke="url(#rim)" stroke-width="5"/>
+<g clip-path="url(#edge)">
+<g opacity=".5" stroke="#20f296" stroke-dasharray="4 16">
+ <path d="M173 100v825M270 100v825M367 100v825M464 100v825M561 100v825M658 100v825M755 100v825M852 100v825"/>
+</g>
+<g opacity=".57">
+<use xlink:href="#trailbits" x="164" y="250"/><use xlink:href="#trailbits" x="213" y="454"/>
+<use xlink:href="#trailbits" x="262" y="98"/><use xlink:href="#trailbits" x="311" y="-91"/><use xlink:href="#trailbits" x="359" y="232"/>
+<use xlink:href="#trailbits" x="409" y="568"/><use xlink:href="#trailbits" x="456" y="114"/><use xlink:href="#trailbits" x="504" y="521"/>
+<use xlink:href="#trailbits" x="552" y="353"/><use xlink:href="#trailbits" x="601" y="-67"/><use xlink:href="#trailbits" x="649" y="559"/>
+<use xlink:href="#trailbits" x="698" y="293"/><use xlink:href="#trailbits" x="746" y="121"/><use xlink:href="#trailbits" x="795" y="418"/>
+<use xlink:href="#trailbits" x="843" y="188"/>
+</g>
+<use xlink:href="#letter" fill="#27ff76" filter="url(#bloom)" opacity=".5"/>
+<use xlink:href="#letter" transform="translate(0 9)" fill="#004321"/>
+<use xlink:href="#letter" fill="url(#mint)"/>
+<path d="M519 487h-72v-20h93zm75 21h78v19h-98z" fill="#0b3523"/>
+<path d="M327 481h93v21h-93zm273 26h62v20h-62z" fill="#7dfab1"/>
+</g></svg>

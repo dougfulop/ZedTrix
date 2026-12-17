@@ -654,6 +654,7 @@ impl TerminalPanel {
             return Task::ready(Err(anyhow!("failed to read workspace")));
         };
 
+        editor::zedtrix::task_started(workspace.read(cx).project().entity_id(), cx);
         let project = workspace.read(cx).project().read(cx);
 
         if project.is_via_collab() {

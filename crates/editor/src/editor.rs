@@ -48,6 +48,7 @@ mod selections_collection;
 pub mod semantic_tokens;
 mod split;
 pub mod split_editor_view;
+pub mod zedtrix;
 
 mod bookmarks;
 #[cfg(test)]
@@ -358,6 +359,7 @@ impl Navigated {
 }
 
 pub fn init(cx: &mut App) {
+    zedtrix::init(cx);
     cx.set_global(GlobalBlameRenderer(Arc::new(())));
     cx.set_global(breadcrumbs::RenderBreadcrumbText(render_breadcrumb_text));
 
